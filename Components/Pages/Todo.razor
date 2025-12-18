@@ -1,0 +1,74 @@
+@page "/todo"
+@using System.Text.Json
+@inject IJSRuntime JSRuntime
+
+<h3>Lista de Tareas</h3>
+
+<div class="row align-items-center mb-3">
+    <div class="col-auto">
+        <input class="form-control" placeholder="Nueva tarea" @bind="newTodo" @onkeyup="HandleKeyUp" />
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-primary" @onclick="AddTodo">Agregar</button>
+    </div>
+</div>
+
+<ul class="list-group">
+    @foreach (var todo in todos)
+    {
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+            @todo.Text
+            <button class="btn btn-danger btn-sm" @onclick="() => DeleteTodo(todo)">Eliminar</button>
+        </li>
+    }
+</ul>
+
+@code {
+    private string newTodo = "";
+    private List<TodoItem> todos = new List<TodoItem>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var storedTodos = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "todos");
+        if (!string.IsNullOrEmpty(storedTodos))
+        {
+            todos = JsonSerializer.Deserialize<List<TodoItem>>(storedTodos) ?? new List<TodoItem>();
+        }
+    }
+
+    private async Task AddTodo()
+    {
+        if (!string.IsNullOrWhiteSpace(newTodo))
+        {
+            todos.Add(new TodoItem { Id = Guid.NewGuid(), Text = newTodo });
+            newTodo = "";
+            await SaveTodos();
+        }
+    }
+
+    private async Task DeleteTodo(TodoItem item)
+    {
+        todos.Remove(item);
+        await SaveTodos();
+    }
+
+    private async Task SaveTodos()
+    {
+        var json = JsonSerializer.Serialize(todos);
+        await JSRuntime.InvokeVoidAsync("localStorage.setItem", "todos", json);
+    }
+    
+    private async Task HandleKeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await AddTodo();
+        }
+    }
+
+    public class TodoItem
+    {
+        public Guid Id { get; set; }
+        public string Text { get; set; } = string.Empty;
+    }
+}
